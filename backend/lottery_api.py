@@ -111,13 +111,10 @@ class OpenRound(Event):
     cutoff: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
-class CheckIn(Event):
+class Assignment(Event):
     member: str = Field(min_length=1, max_length=80)
-
-
-class Pick(Event):
-    code: str = Field(min_length=1, max_length=20)
     number: StrictInt
+    previous: str | None = Field(default=None, min_length=1, max_length=80)
 
 
 def view(admin=False):
@@ -129,12 +126,6 @@ def view(admin=False):
 
 @app.get("/lottery")
 def public_state():
-    return view()
-
-
-@app.post("/lottery/pick")
-def choose(data: Pick):
-    pool.pick(data.day, data.code.strip().upper(), data.number)
     return view()
 
 
@@ -153,9 +144,9 @@ def start(data: OpenRound):
     return view(True)
 
 
-@app.post("/lottery/admin/checkin", dependencies=[Depends(require_admin)])
-def check_in(data: CheckIn):
-    pool.check_in(data.day, data.member)
+@app.post("/lottery/admin/assign", dependencies=[Depends(require_admin)])
+def assign(data: Assignment):
+    pool.assign(data.day, data.member, data.number, data.previous)
     return view(True)
 
 

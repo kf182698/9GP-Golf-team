@@ -1,219 +1,239 @@
 const $ = id => document.getElementById(id);
 const money = n => n.toLocaleString('zh-TW');
 const two = n => String(n).padStart(2, '0');
-const labels = {idle:'尚未開放', open:'開放選號', locked:'等待開獎', won:'有人猜中', rollover:'無人猜中', void:'本場取消'};
-let state, selected = null, mine = null, revision = 0, busy = false;
+const labels = {idle:'尚未開放', open:'現場登記中', locked:'等待開獎', won:'有人猜中', rollover:'無人猜中', void:'本場取消'};
 const footer = document.querySelector('footer');
+let state, key = '', editing, busy = false, revision = 0;
 
 const cells = Array.from({length:100}, (_, n) => {
     const cell = document.createElement('button');
-    cell.textContent = two(n);
-    cell.onclick = () => {
-        selected = n;
-        $('notice').textContent = '';
-        renderNumbers();
-    };
+    cell.onclick = () => edit(n);
     $('grid').append(cell);
     return cell;
 });
 
-function renderNumbers() {
-    const open = state.status === 'open';
-    if (state.numbers.includes(selected)) {
-        selected = null;
-        $('notice').textContent = '號碼剛被選走，請重新選號';
-    }
-    cells.forEach((cell, n) => {
-        const taken = state.numbers.includes(n);
-        const active = n === selected || n === mine;
-        cell.disabled = !open || taken || busy || mine !== null;
-        cell.className = n === state.winning ? 'winning' : active ? 'selected' : taken ? 'taken' : '';
-        cell.setAttribute('aria-pressed', String(active));
-        cell.setAttribute('aria-label', two(n) + (taken ? ' 已被選' : ''));
-    });
-    $('confirmPick').disabled = busy || selected === null;
-    $('confirmPick').textContent = busy ? '送出中…' : selected === null ? '請先選號' : '確認選擇 ' + two(selected);
-}
-
-function render(next) {
-    if (state?.day !== next.day) {
-        selected = mine = null;
-        $('notice').textContent = $('code').value = '';
-    }
-    state = next;
-    const {status, day, numbers, carry, fees, jackpot, pot, winning, total, players} = state;
+function render(data) {
+    const {status, day, carry, fees, jackpot, pot, winning, total, players, entries = []} = data;
     const open = status === 'open';
-    $('warning').textContent = state.warning || '';
+    if (day !== state?.day || status !== state?.status) {
+        $('notice').textContent = '';
+        $('editor').close();
+        $('sheet').close();
+    }
+    state = data;
+    $('warning').textContent = data.warning || '';
     $('status').textContent = labels[status];
     $('status').classList.toggle('live', open);
     $('label').textContent = status === 'won' ? '本期中獎金額' : '累積獎金';
     $('amount').textContent = 'NT$ ' + money(status === 'won' ? pot : jackpot);
     $('detail').textContent = status === 'idle' ? '等待下一場例賽' : status === 'void' ? '保留上期獎金' :
         '上期 ' + money(carry) + ' 元 ＋ 本期 ' + money(fees) + ' 元';
-    $('board').hidden = ['idle','void'].includes(status);
-    $('heading').textContent = open ? '選擇號碼' : '本期號碼';
-    $('count').textContent = numbers.length + ' / 100 已選';
-    footer.hidden = !open;
-    $('pick').hidden = mine !== null;
-    const result = $('result');
-    result.hidden = status === 'idle' || (open && mine === null);
     const title = document.createElement('strong');
     let message = '';
     if (winning != null) {
-        title.textContent = '開獎號碼 ' + two(winning) + ' · ' + (state.winner || '無人猜中');
+        title.textContent = '開獎號碼 ' + two(winning) + ' · ' + (data.winner || '無人猜中');
         message = day + ' ｜ ' + players + ' 人合計 ' + money(total) + ' 桿。' +
-            (state.winner ? (state.paid_out ? '已全額頒獎。' : '待現場頒獎。') + '下期從 0 元開始。' : '全額累積至下期。');
+            (data.winner ? (data.paid_out ? '已全額頒獎。' : '待現場頒獎。') + '下期從 0 元開始。' : '全額累積至下期。');
     } else if (status === 'locked') {
         title.textContent = '已截止選號';
         message = day + ' 正式成績發布後，將自動更新開獎結果。';
     } else if (status === 'void') {
         title.textContent = day + ' 例賽取消';
         message = '本期已退款，上期獎金保留。';
-    } else if (mine !== null) {
-        title.textContent = '已成功選擇 ' + two(mine);
-        message = '請保留報到碼，方便向幹部核對。';
+    } else if (open && !key) {
+        title.textContent = '請向總幹事登記號碼';
+        message = day + ' ' + data.cutoff.slice(11,16) + ' 截止，每人 100 元。';
     }
-    result.replaceChildren(title, message);
-    if (open) {
-        $('board').querySelector('p').replaceChildren('猜全場總桿數末兩位，每人限選一號。', document.createElement('br'),
-            day.slice(5).replace('-', '/') + ' ' + state.cutoff.slice(11,16) + ' 截止，每人 100 元。');
-    } else {
-        $('board').querySelector('p').textContent = day + ' 例賽';
-    }
-    renderNumbers();
+    $('result').hidden = !message;
+    $('result').replaceChildren(title, message);
+    $('tools').hidden = !key;
+    footer.hidden = !key || !entries.length || status === 'void';
+    if (!key) return;
+
+    $('start').hidden = !(status === 'idle' || (day < data.today && (data.paid_out || ['rollover','void'].includes(status))));
+    $('start').querySelector('label').firstChild.textContent = data.today + ' 截止時間（台北）';
+    $('close').hidden = !open;
+    $('void').hidden = !['open','locked'].includes(status);
+    $('payout').hidden = status !== 'won' || data.paid_out;
+    $('board').hidden = !day || status === 'void';
+    if ($('board').hidden) return;
+    $('heading').textContent = open ? '選號登記' : '本期號碼';
+    $('count').textContent = '已登記 ' + entries.length + ' 人';
+    $('guide').textContent = open ? day + ' ' + data.cutoff.slice(11,16) + ' 截止。點號碼登記或更正姓名。' : day + ' 已截止，名單已鎖定。';
+    const owners = new Map(entries.map(e => [e.number, e.member]));
+    cells.forEach((cell,n) => {
+        const owner = owners.get(n);
+        cell.disabled = !open;
+        cell.className = n === winning ? 'winning' : owner ? 'taken' : '';
+        cell.textContent = two(n);
+        if (owner) {
+            const name = document.createElement('small');
+            name.textContent = owner;
+            cell.append(name);
+        }
+    });
+    if ($('sheet').open) drawSheet();
 }
+
+function edit(number) {
+    const previous = state.entries.find(e => e.number === number)?.member || null;
+    editing = {number, day:state.day, previous};
+    $('chosen').textContent = two(number);
+    $('intent').textContent = previous ? '更正姓名' : '登記號碼';
+    $('member').value = previous || '';
+    $('issue').textContent = '';
+    showNames();
+    $('editor').showModal();
+}
+
+function showNames() {
+    const {previous, number} = editing;
+    const name = $('member').value.trim();
+    const used = state.entries.filter(e => e.number !== number).map(e => e.member);
+    const available = state.roster.filter(m => !used.includes(m));
+    $('names').replaceChildren();
+    for (const member of available) {
+        if (!available.includes(name) && !member.includes(name)) continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = member;
+        button.setAttribute('aria-pressed', String(name === member));
+        button.onclick = () => {
+            $('member').value = member;
+            showNames();
+        };
+        $('names').append(button);
+    }
+    $('issue').textContent = used.includes(name) ? '這位會員已登記過號碼' :
+        !available.length ? '所有會員皆已登記' : !$('names').childElementCount ? '查無會員，請確認姓名' : '';
+    $('save').textContent = previous ? '儲存更正，不重複收款' : '已收 100 元，確認登記 ' + two(number);
+    $('save').disabled = busy || !available.includes(name) || previous === name;
+}
+$('member').oninput = showNames;
+
+function drawSheet() {
+    const {day, status, entries, fees, carry, pot} = state;
+    $('sheetDay').textContent = day + ' ｜ 共 ' + entries.length + ' 人';
+    $('sheetStatus').textContent = status === 'open' ? '登記中・未截止' : '已截止';
+    $('pairs').replaceChildren();
+    for (const {number, member} of entries) {
+        const row = document.createElement('div');
+        const id = document.createElement('b');
+        id.textContent = two(number);
+        row.append(id, member);
+        $('pairs').append(row);
+    }
+    $('subtotal').textContent = '本期 ' + money(fees) + ' 元';
+    $('carry').textContent = '上期 ' + money(carry) + ' 元';
+    $('prize').textContent = 'NT$ ' + money(pot);
+}
+
+function showSheet() {
+    drawSheet();
+    $('sheet').showModal();
+    $('sheet').scrollTop = 0;
+}
+$('showList').onclick = showSheet;
+document.querySelectorAll('.cancel').forEach(b => b.onclick = () => b.closest('dialog').close());
 
 async function refresh() {
     if (busy || document.hidden || !lotteryBase) return;
     const version = ++revision;
     try {
-        const next = await lotteryRequest();
+        const next = await lotteryRequest(key ? '/admin' : '', undefined, key);
         if (version === revision) render(next);
     } catch (e) {
         if (version === revision) $('warning').textContent = e.message + '。目前顯示的資料可能已過期。';
     }
 }
 
-$('pick').onsubmit = async e => {
-    e.preventDefault();
-    if (busy || selected === null) return;
-    const number = selected;
-    const code = $('code').value.trim().toUpperCase();
-    if (!confirm('確認選擇 ' + two(number) + '？送出後無法更改。')) return;
+function logout() {
+    ++revision;
+    key = '';
+    state = editing = null;
+    $('tools').hidden = footer.hidden = $('result').hidden = true;
+    $('result').replaceChildren();
+    $('manage').textContent = '總幹事登入';
+    $('member').value = $('notice').textContent = '';
+    $('names').replaceChildren();
+    $('pairs').replaceChildren();
+    cells.forEach(cell => cell.replaceChildren());
+    document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+    refresh();
+}
+$('manage').onclick = () => {
+    if (key) logout();
+    else {
+        $('problem').textContent = '';
+        $('desk').showModal();
+    }
+};
+window.addEventListener('pagehide', () => { if (key) logout(); });
+
+async function run(path, body, auth = key) {
+    if (busy) return false;
     busy = true;
     ++revision;
-    renderNumbers();
+    const target = $('editor').open ? $('issue') : $('desk').open ? $('problem') : $('warning');
+    target.textContent = '處理中…';
     try {
-        const next = await lotteryRequest('/pick', {day:state.day, code, number});
-        selected = null;
-        mine = number;
-        $('code').value = '';
-        $('notice').textContent = '選號成功 · 你的號碼是 ' + two(mine);
-        render(next);
-    } catch (err) {
-        $('notice').textContent = err.message;
+        const data = await lotteryRequest('/admin' + path, body, auth);
+        if (!path) {
+            if (!$('desk').open) return false;
+            key = auth;
+            $('manage').textContent = '登出管理';
+            $('desk').close();
+        }
+        if (key !== auth) return false;
+        target.textContent = '';
+        render(data);
+        return true;
+    } catch (e) {
+        target.textContent = e.message;
+        return false;
     } finally {
         busy = false;
-        renderNumbers();
-        refresh();
-    }
-};
-
-let admin, key, pending = false;
-const desk = $('desk');
-$('manage').onclick = () => desk.showModal();
-$('exit').onclick = () => desk.close();
-desk.onclose = () => {
-    admin = key = null;
-    $('login').reset();
-    $('login').hidden = false;
-    $('tools').hidden = true;
-    $('cash').replaceChildren();
-    $('problem').textContent = $('report').textContent = '';
-};
-
-function showDesk(data) {
-    admin = data;
-    const {day, today, status, entries = [], roster = [], paid_out} = data;
-    $('login').hidden = true;
-    $('tools').hidden = false;
-    $('session').textContent = (day || today) + ' · ' + labels[status] + (status === 'open' ? ' 至 ' + data.cutoff.slice(11,16) : '');
-    $('start').querySelector('label').firstChild.textContent = today + ' 截止時間（台北）';
-    $('start').hidden = !(status === 'idle' || (day < today && (paid_out || ['rollover','void'].includes(status))));
-    $('close').hidden = status !== 'open';
-    $('void').hidden = !['open','locked'].includes(status);
-    $('payout').hidden = status !== 'won' || paid_out;
-    const waiting = entries.filter(e => e.number === null).length;
-    $('report').textContent = day ? '收款 ' + entries.length + ' 人，共 ' + money(data.fees) + ' 元，未選號 ' + waiting + ' 人。' +
-        (data.winner ? data.winner + ' 中獎 ' + money(data.pot) + ' 元' + (paid_out ? '（已頒獎）' : '（待頒獎）') : '') : '';
-    $('cash').replaceChildren();
-    for (const member of roster) {
-        const entry = entries.find(e => e.member === member);
-        if (!entry && status !== 'open') continue;
-        const row = document.createElement('div');
-        row.className = 'row';
-        row.textContent = member;
-        if (entry) {
-            const code = document.createElement('code');
-            code.textContent = entry.number !== null ? '已選 ' + two(entry.number) :
-                status === 'open' ? entry.code : '未選號';
-            row.append(code);
-        } else {
-            const button = document.createElement('button');
-            button.textContent = '收款 100 元';
-            button.onclick = () => {
-                if (confirm('已收到 ' + member + ' 的 100 元？')) run('/checkin', {day, member});
-            };
-            row.append(button);
-        }
-        $('cash').append(row);
-    }
-}
-
-async function run(path = '', body) {
-    if (pending) return;
-    pending = true;
-    $('problem').textContent = '處理中…';
-    try {
-        const data = await lotteryRequest('/admin' + path, body, key);
-        if (desk.open && key) {
-            showDesk(data);
-            $('problem').textContent = '';
-        }
-        refresh();
-    } catch (e) {
-        $('problem').textContent = e.message;
-    } finally {
-        pending = false;
     }
 }
 $('login').onsubmit = e => {
     e.preventDefault();
-    key = e.target.elements[0].value.trim();
+    const auth = e.target.elements[0].value.trim();
     e.target.reset();
-    run();
+    run('', undefined, auth);
 };
-$('refresh').onclick = () => run();
 $('start').onsubmit = e => {
     e.preventDefault();
     const cutoff = e.target.elements[0].value;
-    if (confirm('開放 ' + admin.today + ' 例賽，' + cutoff + ' 截止？當天只能開一次。'))
-        run('/start', {day:admin.today, cutoff});
+    if (confirm('開放 ' + state.today + ' 例賽，' + cutoff + ' 截止？當天只能開一次。'))
+        run('/start', {day:state.today, cutoff});
+};
+$('pick').onsubmit = async e => {
+    e.preventDefault();
+    if (busy || $('save').disabled) return;
+    const member = $('member').value.trim();
+    const payload = {...editing, member};
+    if (payload.previous && !confirm('確認將 ' + two(payload.number) + ' 從 ' + payload.previous + ' 更正為 ' + member + '？')) return;
+    if (await run('/assign', payload)) {
+        $('editor').close();
+        $('notice').textContent = two(payload.number) + '　' + member + (payload.previous ? ' 已更正' : ' 已登記');
+    }
 };
 for (const [action, question] of Object.entries({
-    close:'確認提早截止？未選號者將無法再選。',
+    close:'確認截止並鎖定名單？截止後不能再修改。',
     void:'確認全數退回本場入場費並取消？本日無法再開場。',
     payout:'確認已將全部獎金交給中獎人？'
 })) {
-    $(action).onclick = () => {
-        if (confirm(admin.day + ' ' + question)) run('/' + action, {day:admin.day});
+    $(action).onclick = async () => {
+        if (!confirm(state.day + ' ' + question)) return;
+        if (await run('/' + action, {day:state.day}) && action === 'close') showSheet();
     };
 }
+
 if (lotteryBase) {
     refresh();
     setInterval(refresh, 5000);
     document.addEventListener('visibilitychange', refresh);
-    if (location.hash === '#admin') desk.showModal();
+    if (location.hash === '#admin') $('desk').showModal();
 } else {
     $('manage').hidden = true;
     $('status').textContent = '尚未啟用';

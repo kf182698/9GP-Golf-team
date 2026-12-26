@@ -1,6 +1,5 @@
 """One pool, one round per Taipei date. All amounts are whole NT dollars."""
 import json
-import secrets
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
@@ -50,8 +49,8 @@ class Lottery:
                 );
                 CREATE TABLE IF NOT EXISTS entries (
                     day TEXT REFERENCES rounds(day), member TEXT NOT NULL,
-                    code TEXT NOT NULL UNIQUE, received TEXT NOT NULL,
-                    number INTEGER CHECK(number BETWEEN 0 AND 99), chosen TEXT,
+                    received TEXT NOT NULL,
+                    number INTEGER NOT NULL CHECK(number BETWEEN 0 AND 99),
                     PRIMARY KEY(day, member), UNIQUE(day, number)
                 );
             """)
@@ -83,10 +82,10 @@ class Lottery:
             r = self._latest(db)
             today = self.clock().date().isoformat()
             if not r:
-                return dict(status="idle", today=today, jackpot=0, numbers=[])
+                return dict(status="idle", today=today, jackpot=0)
             entries = db.execute("SELECT * FROM entries WHERE day=? ORDER BY number",
                                  (r["day"],)).fetchall()
-            picks = {e["number"]: e["member"] for e in entries if e["number"] is not None}
+            picks = {e["number"]: e["member"] for e in entries}
             pot = r["carry"] + FEE * len(entries)
             status = "locked" if r["closed"] else "open"
             winner = None
@@ -102,14 +101,14 @@ class Lottery:
                 if winner:
                     jackpot = 0
             result = dict(day=r["day"], today=today, status=status, cutoff=r["cutoff"],
-                          numbers=list(picks), carry=r["carry"], fees=FEE * len(entries),
+                          carry=r["carry"], fees=FEE * len(entries),
                           jackpot=jackpot, pot=pot, total=r["total"], players=r["players"],
                           winning=winning, paid_out=bool(r["paid_out"]))
             if winner:
                 result["winner"] = winner if admin else winner[:1] + "○" + winner[2:]
             if admin:
                 result["roster"] = json.loads(r["roster"])
-                result["entries"] = [dict(e) for e in entries]
+                result["entries"] = [{"member": e["member"], "number": e["number"]} for e in entries]
             return result
 
     def start(self, day, cutoff, roster, scores):
@@ -143,37 +142,30 @@ class Lottery:
             raise RuleError("此場次未開放選號")
         return r
 
-    def check_in(self, day, member):
-        with self.transaction() as db:
-            r = self._open(db, day)
-            if member not in json.loads(r["roster"]):
-                raise RuleError("不在本場會員名冊內")
-            code = "".join(secrets.choice("23456789ABCDEFGHJKLMNPQRSTUVWXYZ") for _ in range(10))
-            try:
-                db.execute("INSERT INTO entries(day,member,code,received) VALUES(?,?,?,?)",
-                           (day, member, code, self.clock().isoformat()))
-            except sqlite3.IntegrityError:
-                raise RuleError("已收款，請勿重複收費") from None
-            return code
-
-    def pick(self, day, code, number):
+    def assign(self, day, member, number, previous=None):
+        """Record one paid choice, or correct the owner of an existing number."""
         if type(number) is not int or not 0 <= number <= 99:
             raise RuleError("請選擇 00 至 99")
         with self.transaction() as db:
-            self._open(db, day)
-            entry = db.execute("SELECT number FROM entries WHERE day=? AND code=?",
-                               (day, code)).fetchone()
-            if not entry:
-                raise RuleError("報到碼無效，請向幹部確認")
-            if entry["number"] is not None:
-                if entry["number"] == number:
-                    return  # safe retry after network loss
-                raise RuleError(f"此報到碼已選 {entry['number']:02d}，不能更改")
+            r = self._open(db, day)
+            if member not in json.loads(r["roster"]):
+                raise RuleError("請從本場會員名冊選擇姓名")
+            row = db.execute("SELECT member FROM entries WHERE day=? AND number=?",
+                             (day, number)).fetchone()
+            owner = row["member"] if row else None
+            if owner == member:
+                return  # Retry after network loss. Do not charge twice.
+            if owner != previous:
+                raise RuleError("此號碼的登記已變更，請重新核對")
             try:
-                db.execute("UPDATE entries SET number=?, chosen=? WHERE day=? AND code=?",
-                           (number, self.clock().isoformat(), day, code))
+                if row:
+                    db.execute("UPDATE entries SET member=? WHERE day=? AND number=?",
+                               (member, day, number))
+                else:
+                    db.execute("INSERT INTO entries(day,member,number,received) VALUES(?,?,?,?)",
+                               (day, member, number, self.clock().isoformat()))
             except sqlite3.IntegrityError:
-                raise RuleError("已有人搶先選取，請重新選號") from None
+                raise RuleError("這位會員已有號碼，每人限選一號") from None
 
     def finish(self, day, action):
         with self.transaction() as db:

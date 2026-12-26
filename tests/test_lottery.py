@@ -36,47 +36,55 @@ def next_round(game):
 
 
 def test_race_for_07(game):
-    codes = [game.check_in(DAY, member) for member in ["王小明", "陳小美"]]
-
-    def try_seven(code):
+    def try_seven(member):
         try:
-            game.pick(DAY, code, 7)
+            game.assign(DAY, member, 7)
         except RuleError:
-            return code
+            return member
 
     with ThreadPoolExecutor(2) as workers:
-        outcomes = list(workers.map(try_seven, codes))
+        outcomes = list(workers.map(try_seven, ["王小明", "陳小美"]))
     assert outcomes.count(None) == 1
-    loser = next(code for code in outcomes if code)
-    game.pick(DAY, loser, 0)
-    game.pick(DAY, loser, 0)
+    other = next(member for member in outcomes if member)
+    game.assign(DAY, other, 0)
+    game.assign(DAY, other, 0)
     with pytest.raises(RuleError):
-        game.pick(DAY, loser, 99)
-    assert game.state()["numbers"] == [0, 7]
+        game.assign(DAY, other, 99)
+    assert [e["number"] for e in game.state(True)["entries"]] == [0, 7]
     assert game.state()["jackpot"] == 200
-    assert "entries" not in game.state()
-    assert "roster" not in game.state()
+    assert {"entries", "roster", "numbers"}.isdisjoint(game.state())
+
+
+def test_correct_owner_without_second_fee(game):
+    game.assign(DAY, "王小明", 7)
+    game.assign(DAY, "陳小美", 7, previous="王小明")
+    assert game.state(True)["entries"] == [{"member": "陳小美", "number": 7}]
+    assert game.state()["fees"] == 100
+    with pytest.raises(RuleError):
+        game.assign(DAY, "王小明", 7, previous="王小明")
+    game.assign(DAY, "王小明", 8)
+    with pytest.raises(RuleError):
+        game.assign(DAY, "王小明", 7, previous="陳小美")
+    game.finish(DAY, "close")
+    with pytest.raises(RuleError):
+        game.assign(DAY, "王小明", 8)
+    assert game.state()["fees"] == 200
 
 
 def test_checks_and_deadline(game):
     with pytest.raises(RuleError):
-        game.check_in(DAY, "非會員")
-    code = game.check_in(DAY, "王小明")
-    with pytest.raises(RuleError):
-        game.check_in(DAY, "王小明")
-    with pytest.raises(RuleError):
-        game.pick(DAY, "invalid", 55)
+        game.assign(DAY, "非會員", 5)
     for n in (False, 1.0, -1, 100, "09"):
         with pytest.raises(RuleError):
-            game.pick(DAY, code, n)
+            game.assign(DAY, "王小明", n)
     game.settle(DAY, scores())
     assert game.state()["status"] == "open"
     cutoff = game.clock() + timedelta(hours=1)
     game.clock = lambda: cutoff
     with pytest.raises(RuleError):
-        game.pick(DAY, code, 1)
+        game.assign(DAY, "王小明", 1)
     with pytest.raises(RuleError):
-        game.check_in(DAY, "陳小美")
+        game.assign(DAY, "陳小美", 42)
     game.settle(DAY, [])
     assert game.state()["status"] == "locked"
     with pytest.raises(RuleError):
@@ -84,8 +92,7 @@ def test_checks_and_deadline(game):
 
 
 def test_rollover_then_exact_hit_then_reset(game):
-    code = game.check_in(DAY, "王小明")
-    game.pick(DAY, code, 99)
+    game.assign(DAY, "王小明", 99)
     game.finish(DAY, "close")
     game.settle(DAY, scores(207))
     game.settle(DAY, scores(199))  # a correction must not redraw
@@ -94,10 +101,10 @@ def test_rollover_then_exact_hit_then_reset(game):
     assert game.state()["players"] == 2
     second = next_round(game)
     assert game.state()["jackpot"] == 100
-    assert game.state()["numbers"] == []
+    assert game.state(True)["entries"] == []
     with pytest.raises(RuleError):
-        game.pick(second, code, 99)
-    game.pick(second, game.check_in(second, "王小明"), 0)
+        game.assign(DAY, "王小明", 99)
+    game.assign(second, "王小明", 0)
     game.finish(second, "close")
     game.settle(second, [{**r, "賽事日期":second} for r in scores()[:3]])
     assert game.state()["winning"] == 0
@@ -115,11 +122,11 @@ def test_rollover_then_exact_hit_then_reset(game):
 
 
 def test_cancellation_preserves_prior_funds(game):
-    game.check_in(DAY, "陳小美")
+    game.assign(DAY, "陳小美", 42)
     game.finish(DAY, "close")
     game.settle(DAY, scores())
     day = next_round(game)
-    game.check_in(day, "王小明")
+    game.assign(day, "王小明", 3)
     game.finish(day, "void")
     assert game.state()["jackpot"] == 100
     next_round(game)
@@ -143,3 +150,27 @@ def test_no_late_start(tmp_path):
     with pytest.raises(RuleError):
         game.start(DAY, now - timedelta(minutes=1), ["王小明"], [])
     assert game.state()["status"] == "idle"
+
+
+def test_registration_requires_admin(game, monkeypatch):
+    # The score publishing workflow only installs scoring dependencies.
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from backend import lottery_api as api
+
+    monkeypatch.setattr(api, "pool", game, raising=False)
+    monkeypatch.setattr(api, "key", "example-secret", raising=False)
+    monkeypatch.setattr(api.app.state, "warning", None, raising=False)
+    client = TestClient(api.app)
+    data = {"day": DAY, "member": "王小明", "number": 7}
+    headers = {"Authorization": "Bearer example-secret"}
+    assert client.post("/lottery/pick", json=data).status_code == 404
+    assert client.post("/lottery/admin/assign", json=data).status_code == 401
+    assert client.get("/lottery/admin").status_code == 401
+    assert client.post("/lottery/admin/assign", json=data, headers=headers).status_code == 200
+    private = client.get("/lottery/admin", headers=headers).json()
+    assert private["entries"] == [{"member": "王小明", "number": 7}]
+    public = client.get("/lottery").json()
+    assert {"roster", "entries", "numbers"}.isdisjoint(public)
+    assert public["fees"] == 100
