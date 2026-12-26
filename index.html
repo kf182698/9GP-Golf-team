@@ -84,6 +84,41 @@
 
     <div id="statusMessage" class="max-w-5xl mx-auto mt-4 px-4 text-center text-accent font-bold hidden"></div>
 
+    <div id="lotteryPanel" class="max-w-5xl mx-auto mt-6 px-4" hidden>
+        <a href="./lottery.html" class="flex items-center justify-between gap-3 bg-primary text-white rounded-xl px-5 py-4 shadow">
+            <div>
+                <div class="text-sm">例賽樂透 · 累積獎金</div>
+                <strong id="lotteryAmount" class="text-2xl">NT$ —</strong>
+            </div>
+            <span id="lotteryAction" class="text-sm font-semibold text-right">查看選號 ›</span>
+        </a>
+    </div>
+    <script src="./lottery-config.js"></script>
+    <script>
+        if (lotteryBase) {
+            const updateLottery = async () => {
+                if (document.hidden) return;
+                const amount = document.getElementById('lotteryAmount');
+                const action = document.getElementById('lotteryAction');
+                try {
+                    const game = await lotteryRequest();
+                    amount.textContent = 'NT$ ' + game.jackpot.toLocaleString('zh-TW');
+                    action.textContent = ({
+                        open:'立即選號', locked:'等待開獎', won:'上期開出 ' + String(game.winning).padStart(2,'0'),
+                        rollover:'無人猜中，獎金累積', void:'本場取消', idle:'查看玩法'
+                    })[game.status] + ' ›';
+                } catch {
+                    amount.textContent = '暫時無法查詢';
+                    action.textContent = '查看樂透 ›';
+                }
+                document.getElementById('lotteryPanel').hidden = false;
+            };
+            updateLottery();
+            setInterval(updateLottery, 30000);
+            document.addEventListener('visibilitychange', updateLottery);
+        }
+    </script>
+
     <!-- 最新例賽快報：載入即顯示，不必先選球員 -->
     <section id="latestMatch" class="max-w-5xl mx-auto mt-6 px-4 hidden">
         <div class="bg-white rounded-xl shadow overflow-hidden">

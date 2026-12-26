@@ -1,0 +1,68 @@
+:root { --navy:#182e4a; --red:#ae320b; --line:#bcc5d1; color:#101e32; font:16px/1.5 system-ui,"Noto Sans TC",sans-serif; font-variant-numeric:tabular-nums }
+* { box-sizing:border-box }
+[hidden],:empty:is(p,#notice) { display:none!important }
+body { margin:0; background:#e9edf3; padding-bottom:calc(112px + env(safe-area-inset-bottom)) }
+header { background:var(--navy); color:white }
+nav,main,footer form,#notice { max-width:800px; margin:auto }
+nav,.row,.legend,form { display:flex; justify-content:space-between; align-items:center; gap:8px }
+nav { padding:3px 14px }
+a,#manage { display:flex; align-items:center; gap:8px; text-decoration:none; font-weight:750; color:white; font-size:19px }
+svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:2 }
+button,input { font:inherit; border-radius:9px; min-height:44px; padding:8px 12px; min-width:0 }
+button { font-weight:700; background:var(--navy); color:white; border:none; cursor:pointer }
+button:disabled { cursor:default }
+button:focus-visible,input:focus-visible { outline:3px solid #388cdc; outline-offset:1px }
+#manage,#exit,#refresh,#void { background:transparent; font-size:16px; padding:4px }
+#exit,#refresh { color:var(--navy) }
+main { padding:0 12px }
+h1,h2,p { margin:0 }
+h1 { font-size:28px; margin:12px 4px }
+h2 { font-size:23px }
+#status { display:flex; align-items:center; gap:8px; margin-right:4px }
+#status:before { content:""; width:11px; height:11px; border-radius:100%; background:#8894a3 }
+#status.live:before { background:#228b39 }
+section,details,dialog { margin-bottom:14px; background:white; border-radius:13px; padding:14px }
+.prize { color:white; background:var(--navy) url(lottery-green.svg) no-repeat right bottom; background-size:auto 85%; padding:14px 17px 16px }
+.prize strong { font-size:18px }
+#amount { font-size:clamp(32px,9.6vw,52px); font-weight:850; line-height:1.26; letter-spacing:-1px }
+#detail { font-size:clamp(12px,3.5vw,16px); margin-top:6px; font-weight:550; text-shadow:0 1px 3px #182e4a }
+p,#count,.legend { color:#505864; font-size:15px; font-weight:500 }
+p { margin:5px 0 10px }
+#result strong { display:block; font-size:21px; color:var(--red) }
+.legend { margin:12px 0; font-size:14px }
+.legend span { display:flex; gap:6px; align-items:center }
+i { font-style:normal; width:20px; height:20px; line-height:20px; border:1px solid #8b94a0; border-radius:5px; text-align:center }
+#grid { display:grid; grid-template-columns:repeat(5,1fr); gap:7px }
+#grid button { font-size:21px; line-height:1; padding:0; color:inherit; background:white; border:1px solid var(--line) }
+#grid .taken,.taken { background:#e2e4e7; color:#65686e; border-color:transparent; text-decoration:line-through }
+#grid .selected,.selected { background:var(--navy); color:white; border-color:transparent; text-decoration:none }
+#grid .winning { background:var(--red); color:white; text-decoration:none }
+summary { cursor:pointer; font-weight:700 }
+footer { position:fixed; bottom:0; width:100%; background:white; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); box-shadow:0 -3px 20px #132e491a }
+input { border:1px solid #858d98; flex:1; width:100% }
+#code { text-transform:uppercase; letter-spacing:1px; font-weight:600 }
+#confirmPick { flex:0 0 45%; background:var(--red); padding:10px 5px }
+#confirmPick:disabled { background:#667588 }
+#notice { font-size:14px; padding-bottom:6px; font-weight:bold }
+#warning,#problem,#notice,#void { color:var(--red) }
+dialog { margin:auto; border:none; width:min(94%,480px); max-height:90dvh; color:inherit }
+dialog::backdrop { background:#1020389e }
+dialog form { margin:12px 0 }
+dialog button { white-space:nowrap }
+#cash .row { border-top:1px solid #dbe1e8; padding:6px 0 }
+#cash code { letter-spacing:1px; font-size:17px; color:var(--red) }
+#void { display:block; margin-top:8px }
+#close,#payout { width:100%; margin-top:8px }
+@media(min-width:660px) {
+  #grid { grid-template-columns:repeat(10,1fr); gap:10px }
+  .prize,section { padding:22px 26px }
+  .prize { background-size:auto 100% }
+  .legend { justify-content:flex-start; gap:28px }
+  h1 { margin:20px 0 }
+}
+@media(max-width:370px) {
+  .legend { font-size:12px }
+  #grid { gap:5px }
+  section { padding:11px }
+  .prize { background-size:auto 70% }
+}
