@@ -1,0 +1,97 @@
+:root { --navy:#182e4a; --red:#ae320b; --line:#bcc5d1; color:#101e32; font:16px/1.5 system-ui,"Noto Sans TC",sans-serif; font-variant-numeric:tabular-nums }
+* { box-sizing:border-box }
+[hidden],:empty:is(p,#notice) { display:none!important }
+body { margin:0; background:#e9edf3; padding-bottom:calc(112px + env(safe-area-inset-bottom)) }
+header { background:var(--navy); color:white }
+nav,main,footer .row,#notice { max-width:800px; margin:auto }
+nav,.row,form { display:flex; justify-content:space-between; align-items:center; gap:8px }
+nav { padding:3px 14px }
+a,#manage { display:flex; align-items:center; gap:8px; text-decoration:none; font-weight:750; color:white; font-size:19px }
+svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:2 }
+button,input { font:inherit; border-radius:9px; min-height:44px; padding:8px 12px; min-width:0 }
+button { font-weight:700; background:var(--navy); color:white; border:none; cursor:pointer }
+button:disabled { cursor:default }
+button:focus-visible,input:focus-visible { outline:3px solid #388cdc; outline-offset:1px }
+#manage,.cancel,#void { background:transparent; font-size:16px; padding:4px }
+.cancel { color:var(--navy) }
+main { padding:0 12px }
+h1,h2,p { margin:0 }
+h1 { font-size:28px; margin:12px 4px }
+h2 { font-size:23px }
+#status { display:flex; align-items:center; gap:8px; margin-right:4px }
+#status:before { content:""; width:11px; height:11px; border-radius:100%; background:#8894a3 }
+#status.live:before { background:#228b39 }
+section,details,dialog { margin-bottom:14px; background:white; border-radius:13px; padding:14px }
+.prize { color:white; background:var(--navy) url(lottery-green.svg) no-repeat right bottom; background-size:auto 85%; padding:14px 17px 16px }
+.prize strong { font-size:18px }
+#amount { font-size:clamp(32px,9.6vw,52px); font-weight:850; line-height:1.26; letter-spacing:-1px }
+#detail { font-size:clamp(12px,3.5vw,16px); margin-top:6px; font-weight:550; text-shadow:0 1px 3px #182e4a }
+p,#count { color:#505864; font-size:15px; font-weight:500 }
+p { margin:5px 0 10px }
+#result strong { display:block; font-size:21px; color:var(--red) }
+#grid { display:grid; grid-template-columns:repeat(5,1fr); gap:7px }
+#grid button { display:grid; align-content:center; justify-items:center; font-size:21px; line-height:1.15; padding:2px; min-height:54px; color:inherit; background:white; border:1px solid var(--line) }
+#grid .taken { background:var(--navy); color:white; border-color:transparent }
+#grid small { font-size:14px; font-weight:550; margin-top:2px }
+#grid .winning,#save,#close,#payout { background:var(--red); color:white }
+summary { cursor:pointer; font-weight:700 }
+footer { position:fixed; bottom:0; width:100%; background:white; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); box-shadow:0 -3px 20px #132e491a }
+footer button { flex:1; padding:8px 4px }
+input { border:1px solid #858d98; flex:1; width:100% }
+#notice { font-size:15px; padding-bottom:6px; font-weight:bold; text-align:center; color:#166143 }
+#warning,#problem,#issue,#void { color:var(--red) }
+dialog { margin:auto; border:none; width:min(94%,480px); max-height:94dvh; color:inherit }
+dialog::backdrop { background:#102038ad }
+body:has(dialog[open]) { overflow:hidden }
+dialog form { margin:12px 0 0 }
+dialog button { white-space:nowrap }
+#void { display:block; margin:12px auto 0 }
+#guide { font-size:14px }
+#count { color:var(--navy) }
+#pick { display:block }
+#pick label { font-weight:650 }
+#chosen { display:inline-block; padding:3px 14px; margin-right:10px; border-radius:10px; background:var(--navy); color:white; font-size:30px }
+#member { margin:6px 0 10px }
+#names { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; max-height:39dvh; overflow-y:auto }
+#names button { background:#edf2f8; color:var(--navy); padding:5px }
+#names button[aria-pressed=true] { color:white; background:var(--navy) }
+#save { width:100%; margin-top:12px }
+button:disabled:not(#grid button) { background:#667588; color:white }
+#sheet { padding:0; background:transparent; max-height:99dvh }
+#sheet>.cancel { background:white; display:block; margin:10px auto 0; padding:5px 24px }
+#paper { background:white; border-radius:14px; overflow:hidden }
+.sheetTop { background:var(--navy) url(lottery-green.svg) no-repeat right bottom / auto 66%; color:white; padding:14px 18px }
+.sheetTop h2 { font-size:24px; margin:4px 0 }
+#sheetStatus,#sheetDay { font-size:14px }
+#pairs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px 9px; padding:14px }
+#pairs div { border-radius:8px; display:flex; align-items:center; gap:10px; padding:5px 7px; background:#eef2f7; font-size:18px; font-weight:650 }
+#pairs b { padding:2px 7px; color:white; background:var(--navy); border-radius:6px; font-size:20px }
+.sums { border-top:1px solid #dbe1e8; padding:12px 16px; color:var(--navy); font-size:14px }
+.sums strong { color:var(--red); font-size:25px }
+@media(min-width:660px) {
+  #grid { grid-template-columns:repeat(10,1fr); gap:9px }
+  .prize,section { padding:22px 26px }
+  .prize { background-size:auto 100% }
+  h1 { margin:20px 0 }
+}
+@media(max-width:370px) {
+  #grid { gap:5px }
+  #grid small { font-size:13px }
+  section { padding:11px }
+  .prize { background-size:auto 70% }
+  #pairs div { font-size:16px; gap:6px }
+  #manage { font-size:14px }
+}
+@media(max-height:740px) {
+  #pairs { gap:4px; padding:9px }
+  #pairs div { padding:3px 6px }
+  .sheetTop,.sums { padding:7px 12px }
+}
+#sheet::backdrop { background:#e9edf3 }
+@media(max-height:650px) {
+  #pairs b { font-size:17px; line-height:1.25 }
+  #pairs div { line-height:1.25 }
+  .sheetTop h2 { font-size:21px; margin:0 }
+  .sums { padding:5px 10px }
+  .sums strong { font-size:22px }
+}

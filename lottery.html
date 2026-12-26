@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#182E4A">
+  <title>例賽樂透｜9GP 球隊</title>
+  <link rel="stylesheet" href="lottery.css">
+  <script defer src="lottery-config.js"></script>
+  <script defer src="lottery.js"></script>
+</head>
+<body>
+<header><nav>
+  <a href="index.html"><svg viewBox="0 0 24 24"><path d="m16 3-9 9 9 9"/></svg>9GP 球隊</a>
+  <button id="manage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M9 2h6l.6 3 2 1.2 3-.8 2.4 5-2.6 1.8v1.5l2 2-3 4.5-2.8-1-1.6.8-.5 2h-5L9 20l-2-1.1-2.5.9L1.7 15l2-2v-2L1.5 9 4 4.9l3 1 1.7-1Z"/></svg>總幹事登入</button>
+</nav></header>
+<main>
+  <div class="row"><h1>例賽樂透</h1><b id="status">連線中</b></div>
+  <section class="prize">
+    <strong id="label">累積獎金</strong>
+    <div id="amount">NT$ —</div>
+    <div id="detail">讀取獎金中…</div>
+  </section>
+  <p id="warning" role="alert"></p>
+  <section id="result" hidden aria-live="polite"></section>
+  <section id="tools" hidden>
+    <form id="start" hidden><label>今日截止時間（台北）<input type="time" required></label><button>開始登記</button></form>
+    <div id="board" hidden>
+      <div class="row"><h2 id="heading">選號登記</h2><b id="count"></b></div>
+      <p id="guide"></p>
+      <div id="grid"></div>
+    </div>
+    <button id="void" hidden>取消本場並確認退款</button>
+  </section>
+  <details><summary>玩法與報到說明</summary>
+    <p>例賽當天向總幹事繳交 100 元，告知想選的號碼。由總幹事統一登記 00 至 99，每人限選一號，不得重複。截止後由總幹事分享選號總表。</p>
+    <p>加總當天所有出賽者的正式總桿，包含來賓，不含請假。末兩位完全相同就獨得累積獎金。無人猜中則獎金全數累積到下期，號碼每期重選。</p>
+  </details>
+</main>
+<footer hidden>
+  <div id="notice" role="status"></div>
+  <div class="row">
+    <button id="showList">截圖總表</button>
+    <button id="close" hidden>截止並看總表</button>
+    <button id="payout" hidden>確認已全額頒獎</button>
+  </div>
+</footer>
+<dialog id="desk" aria-labelledby="loginTitle">
+  <div class="row"><h2 id="loginTitle">總幹事登入</h2><button class="cancel">關閉</button></div>
+  <form id="login"><input type="password" aria-label="管理密鑰" placeholder="樂透管理密鑰" required autocomplete="off"><button>登入</button></form>
+  <p id="problem" role="alert"></p>
+</dialog>
+<dialog id="editor" aria-labelledby="pickTitle">
+  <div class="row"><h2 id="pickTitle"><span id="chosen"></span><span id="intent"></span></h2><button class="cancel">取消</button></div>
+  <form id="pick">
+    <label for="member">會員姓名</label>
+    <input type="search" id="member" placeholder="輸入姓名或點選下方會員" autocomplete="off" required maxlength="80">
+    <div id="names"></div>
+    <p id="issue" role="alert"></p>
+    <button id="save"></button>
+  </form>
+</dialog>
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <div id="paper">
+    <div class="sheetTop">
+      <div class="row"><b>9GP 球隊</b><span id="sheetStatus"></span></div>
+      <h2 id="sheetTitle">例賽樂透選號總表</h2>
+      <div id="sheetDay"></div>
+    </div>
+    <div id="pairs"></div>
+    <div class="sums"><div class="row"><span id="subtotal"></span><span id="carry"></span></div>
+      <div class="row"><b>累積獎金</b><strong id="prize"></strong></div>
+    </div>
+  </div>
+  <button class="cancel">返回</button>
+</dialog>
+</body></html>

@@ -63,6 +63,9 @@ tailwind.config = { theme: { extend: { colors: {
         <div id="stepLabel" class="text-xs text-white/70">載入設定中…</div>
       </div>
     </div>
+    <a id="lotteryDesk" class="text-sm font-semibold" href="./lottery.html#admin" target="_blank" rel="noopener" hidden>樂透報到</a>
+    <script src="./lottery-config.js"></script>
+    <script>if (lotteryBase) document.getElementById('lotteryDesk').hidden = false;</script>
     <button id="patBtn" class="text-xl px-2" title="GitHub 設定">⚙️</button>
   </div>
   <div id="fontBtns" class="max-w-xl mx-auto mt-2 flex flex-wrap items-center gap-1" role="group" aria-label="字體大小"></div>
